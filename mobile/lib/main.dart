@@ -14,7 +14,10 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/constants/locales.dart';
+import 'package:immich_mobile/data/data_controller.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/data/store.dart';
+import 'package:immich_mobile/domain/services/account_registry.service.dart';
 import 'package:immich_mobile/domain/services/background_worker.service.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/generated/codegen_loader.g.dart';
@@ -39,6 +42,7 @@ import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/services/deep_link.service.dart';
 import 'package:immich_mobile/theme/dynamic_theme.dart';
 import 'package:immich_mobile/theme/theme_data.dart';
+import 'package:immich_mobile/utils/account_switcher.dart';
 import 'package:immich_mobile/utils/bootstrap.dart';
 import 'package:immich_mobile/utils/cache/widgets_binding.dart';
 import 'package:immich_mobile/utils/debug_print.dart';
@@ -53,6 +57,8 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:timezone/data/latest.dart';
 
 void main() async {
+  AccountSwitcher.startApp = startApp;
+
   try {
     // https://github.com/flutter/flutter/issues/118384
     // Android only: Render maps into a TextureView
@@ -63,10 +69,30 @@ void main() async {
     ImmichWidgetsBinding();
     unawaited(BackgroundWorkerLockService(BackgroundWorkerLockApi()).lock());
     await EasyLocalization.ensureInitialized();
+  } catch (error, stack) {
+    Logger('main').severe('Failed to start', error, stack);
+    runApp(BootstrapErrorWidget(error: error.toString(), stack: stack.toString()));
+    return;
+  }
+
+  await startApp();
+}
+
+bool _isAppInitialized = false;
+
+/// Opens the active account. Runs on launch, and again each time [AccountSwitcher] changes the account
+Future<void> startApp({Future<void> Function(DataController dataController)? onDataReady}) async {
+  try {
     final (dataController, apiService) = await Bootstrap.initDomain();
-    await initApp();
+    AccountSwitcher.dataController = dataController;
+    await _deleteDiscardedAccounts();
+    if (!_isAppInitialized) {
+      await initApp();
+      _isAppInitialized = true;
+    }
     // Warm-up isolate pool for worker manager
     await workerManagerPatch.init(dynamicSpawning: true, isolatesCount: max(Platform.numberOfProcessors - 1, 5));
+    await onDataReady?.call(dataController);
     await migrateDatabaseIfNeeded(dataController.db, NativeSyncApi(), PermissionApi(), BackgroundWorkerFgHostApi());
 
     runApp(
@@ -79,6 +105,16 @@ void main() async {
     Logger('main').severe('Failed to start', error, stack);
     runApp(BootstrapErrorWidget(error: error.toString(), stack: stack.toString()));
   }
+}
+
+Future<void> _deleteDiscardedAccounts() async {
+  final accounts = AccountRegistry.I;
+  for (final slot in accounts.discardedSlots) {
+    if (slot != accounts.activeSlot) {
+      await deleteSqliteDatabase(name: slot);
+    }
+  }
+  await accounts.clearDiscarded();
 }
 
 Future<void> initApp() async {

@@ -9,6 +9,7 @@ import 'package:immich_mobile/constants/locales.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/models/config/app_config.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
+import 'package:immich_mobile/domain/services/account_registry.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/generated/codegen_loader.g.dart';
@@ -379,6 +380,10 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
               },
             ),
       );
+    } else if (AccountRegistry.I.isAddingAccount) {
+      // Logging out would clear the settings that were carried over from the previous account
+      unawaited(context.router.replaceAll([const LoginRoute()]));
+      return;
     } else {
       log.severe('Missing crucial offline login info - Logging out completely');
       unawaited(ref.read(authProvider.notifier).logout());

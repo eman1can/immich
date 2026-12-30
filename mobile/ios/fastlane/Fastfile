@@ -18,7 +18,7 @@ default_platform(:ios)
 platform :ios do
   # Constants
   TEAM_ID = "2W7AC6T8T5"
-  CODE_SIGN_IDENTITY = "Apple Distribution: FUTO Holdings, Inc. (#{TEAM_ID})"
+  CODE_SIGN_IDENTITY = ENV["IOS_CODE_SIGN_IDENTITY"] || "Apple Distribution: FUTO Holdings, Inc. (#{TEAM_ID})"
   BASE_BUNDLE_ID = "app.alextran.immich"
   DEV_BUNDLE_ID  = "tech.futo.immich.testflight"
   DEV_GROUP_ID   = "group.app.immich.share.testflight"
@@ -222,6 +222,43 @@ end
       profile_name_main: main_profile_name,
       profile_name_share: share_profile_name,
       profile_name_widget: widget_profile_name
+    )
+  end
+
+  desc "Multi-account fork to TestFlight, using IOS_BUNDLE_ID and FASTLANE_TEAM_ID"
+  lane :multi_account_testflight do
+    api_key = get_api_key
+    bundle_id = ENV.fetch("IOS_BUNDLE_ID")
+
+    # Certificate is imported by GHA workflow into build.keychain
+    sigh(api_key: api_key, app_identifier: bundle_id, force: true)
+    main_profile_name = lane_context[SharedValues::SIGH_NAME]
+
+    sigh(api_key: api_key, app_identifier: "#{bundle_id}.ShareExtension", force: true)
+    share_profile_name = lane_context[SharedValues::SIGH_NAME]
+
+    sigh(api_key: api_key, app_identifier: "#{bundle_id}.Widget", force: true)
+    widget_profile_name = lane_context[SharedValues::SIGH_NAME]
+
+    configure_code_signing(
+      base_bundle_id: bundle_id,
+      profile_name_main: main_profile_name,
+      profile_name_share: share_profile_name,
+      profile_name_widget: widget_profile_name
+    )
+
+    # Tells it apart from the App Store version on the home screen
+    set_info_plist_value(path: "./Runner/Info.plist", key: "CFBundleDisplayName", value: "Immich Multi")
+
+    build_and_upload(
+      api_key: api_key,
+      base_bundle_id: bundle_id,
+      version_number: get_version_from_pubspec,
+      distribute_external: false,
+      profile_name_main: main_profile_name,
+      profile_name_share: share_profile_name,
+      profile_name_widget: widget_profile_name,
+      group_id: "group.#{bundle_id}"
     )
   end
 

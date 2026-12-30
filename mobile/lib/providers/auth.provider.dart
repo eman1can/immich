@@ -5,6 +5,7 @@ import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/data/store/passkey.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/models/user.model.dart';
+import 'package:immich_mobile/domain/services/account_registry.service.dart';
 import 'package:immich_mobile/domain/services/user.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/models/auth/auth_state.model.dart';
@@ -97,7 +98,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> logout() async {
     try {
       await _secureStorageService.delete(kSecuredPinCode);
-      await _widgetService.clearCredentials();
+      if (AccountRegistry.isBackupActive) {
+        await _widgetService.clearCredentials();
+      }
 
       await _authService.logout();
       await _ref.read(backgroundUploadServiceProvider).cancel();
@@ -138,7 +141,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final serverEndpoint = Store.get(StoreKey.serverEndpoint);
     final headerMap = _ref.read(appConfigProvider).network.customHeaders;
     final customHeaders = headerMap.isEmpty ? null : jsonEncode(headerMap);
-    await _widgetService.writeCredentials(serverEndpoint, accessToken, customHeaders);
+    // The home screen widgets stay on the backup account
+    if (AccountRegistry.isBackupActive) {
+      await _widgetService.writeCredentials(serverEndpoint, accessToken, customHeaders);
+    }
 
     UserDto? user = _userService.tryGetMyUser();
 
@@ -173,6 +179,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       name: user.name,
       isAdmin: user.isAdmin,
     );
+    await AccountRegistry.I.registerActive(userId: user.id, name: user.name, email: user.email);
 
     return true;
   }

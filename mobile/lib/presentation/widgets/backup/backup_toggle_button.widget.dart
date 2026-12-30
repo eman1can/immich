@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/domain/services/account_registry.service.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/providers/backup/backup.provider.dart';
@@ -40,6 +41,11 @@ class BackupToggleButtonState extends ConsumerState<BackupToggleButton> with Sin
   }
 
   Future<void> _onToggle(bool value) async {
+    if (value && !AccountRegistry.isBackupActive) {
+      context.scaffoldMessenger.showSnackBar(SnackBar(content: Text(context.t.accounts_backup_unavailable)));
+      return;
+    }
+
     await ref.read(settingsProvider).write(.backupEnabled, value);
 
     setState(() {

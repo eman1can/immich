@@ -12,6 +12,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/data/store/passkey.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
+import 'package:immich_mobile/domain/services/account_registry.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
@@ -28,6 +29,7 @@ import 'package:immich_mobile/providers/websocket.provider.dart';
 import 'package:immich_mobile/repositories/permission.repository.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/services/api.service.dart';
+import 'package:immich_mobile/utils/account_switcher.dart';
 import 'package:immich_mobile/utils/error_handler.dart';
 import 'package:immich_mobile/utils/provider_utils.dart';
 import 'package:immich_mobile/utils/semver.dart';
@@ -282,6 +284,17 @@ class LoginForm extends HookConsumerWidget {
     bool isSyncRemoteDeletionsMode() => Platform.isAndroid && Store.get(StoreKey.manageLocalMediaAndroid, false);
 
     Future<void> finishLogin() async {
+      final duplicateSlot = AccountRegistry.I.duplicateSlotFor(ref.read(authProvider).userId);
+      if (duplicateSlot != null) {
+        await ref.read(authProvider.notifier).logout();
+        if (!context.mounted) {
+          return;
+        }
+
+        await AccountSwitcher.switchTo(ref, duplicateSlot);
+        return;
+      }
+
       await ref.read(galleryPermissionNotifier.notifier).requestGalleryPermission();
       if (isSyncRemoteDeletionsMode()) {
         await getManageMediaPermission();

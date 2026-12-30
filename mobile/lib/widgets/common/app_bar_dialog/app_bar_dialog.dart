@@ -4,6 +4,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart' hide Store;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/domain/services/account_registry.service.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/models/server_info/server_disk_info.model.dart';
@@ -15,7 +16,9 @@ import 'package:immich_mobile/providers/locale_provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/providers/websocket.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
+import 'package:immich_mobile/utils/account_switcher.dart';
 import 'package:immich_mobile/utils/bytes_units.dart';
+import 'package:immich_mobile/widgets/common/app_bar_dialog/account_picker.dart';
 import 'package:immich_mobile/widgets/common/app_bar_dialog/app_bar_profile_info.dart';
 import 'package:immich_mobile/widgets/common/app_bar_dialog/app_bar_server_info.dart';
 import 'package:immich_mobile/widgets/common/confirm_dialog.dart';
@@ -84,6 +87,19 @@ class ImmichAppBarDialog extends HookConsumerWidget {
       );
     }
 
+    ListTile buildAccountsButton() {
+      return buildActionButton(
+        Icons.switch_account_outlined,
+        context.t.accounts,
+        () => showModalBottomSheet<void>(
+          context: context,
+          useRootNavigator: true,
+          isScrollControlled: true,
+          builder: (_) => const AccountPicker(),
+        ),
+      );
+    }
+
     ListTile buildSettingButton() {
       return buildActionButton(
         Icons.settings_outlined,
@@ -134,6 +150,16 @@ class ImmichAppBarDialog extends HookConsumerWidget {
 
                     ref.read(websocketProvider.notifier).disconnect();
                     if (!context.mounted) {
+                      return;
+                    }
+
+                    final nextSlot = await AccountRegistry.I.removeActive();
+                    if (!context.mounted) {
+                      return;
+                    }
+
+                    if (nextSlot != null) {
+                      await AccountSwitcher.switchTo(ref, nextSlot);
                       return;
                     }
 
@@ -309,6 +335,7 @@ class ImmichAppBarDialog extends HookConsumerWidget {
                   ),
                 ),
                 if (isReadonlyModeEnabled) buildReadonlyMessage(),
+                buildAccountsButton(),
                 buildAppLogButton(),
                 buildFreeUpSpaceButton(),
                 buildSettingButton(),

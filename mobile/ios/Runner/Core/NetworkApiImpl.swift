@@ -62,13 +62,14 @@ class NetworkApiImpl: NetworkApi {
   }
   
   func getAppGroupId() throws -> String {
-    return Bundle.main.object(forInfoDictionaryKey: "AppGroupId") as! String
+    return APP_GROUP
   }
 
   func setRequestHeaders(headers: [String : String], serverUrls: [String], token: String?) throws {
     URLSessionManager.setServerUrls(serverUrls)
 
     if let token = token {
+      var cookies: [HTTPCookie] = []
       let expiry = Date().addingTimeInterval(COOKIE_EXPIRY_DAYS * 24 * 60 * 60)
       for serverUrl in serverUrls {
         guard let url = URL(string: serverUrl), let domain = url.host else { continue }
@@ -89,10 +90,11 @@ class NetworkApiImpl: NetworkApi {
           if isSecure { properties[.secure] = "TRUE" }
           if cookie.httpOnly { properties[.init("HttpOnly")] = "TRUE" }
           if let httpCookie = HTTPCookie(properties: properties) {
-            URLSessionManager.cookieStorage.setCookie(httpCookie)
+            cookies.append(httpCookie)
           }
         }
       }
+      URLSessionManager.setAuthCookies(cookies)
     }
 
     if headers != UserDefaults.group.dictionary(forKey: HEADERS_KEY) as? [String: String] {

@@ -3,18 +3,23 @@ import 'dart:async';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/domain/services/account_registry.service.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/theme_extensions.dart';
+import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/routing/router.dart';
+import 'package:immich_mobile/utils/account_switcher.dart';
 import 'package:immich_mobile/widgets/forms/login/login_form.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 @RoutePage()
-class LoginPage extends HookWidget {
+class LoginPage extends HookConsumerWidget {
   const LoginPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fallbackSlot = AccountRegistry.I.fallbackSlot;
     final appVersion = useState('0.0.0');
 
     Future<void> getAppInfo() async {
@@ -28,6 +33,12 @@ class LoginPage extends HookWidget {
     });
 
     return Scaffold(
+      appBar: fallbackSlot == null
+          ? null
+          : AppBar(
+              leading: BackButton(onPressed: () => unawaited(AccountSwitcher.switchTo(ref, fallbackSlot))),
+              title: Text(context.t.accounts_add),
+            ),
       body: LoginForm(),
       bottomNavigationBar: SafeArea(
         child: Padding(

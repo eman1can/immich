@@ -4,6 +4,7 @@ import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/data/db/main/table/app/settings.drift.dart';
 import 'package:immich_mobile/domain/models/config/app_config.dart';
 import 'package:immich_mobile/domain/models/settings_key.dart';
+import 'package:immich_mobile/domain/services/account_registry.service.dart';
 import 'package:immich_mobile/infrastructure/repositories/cached_key_value_repository.dart';
 
 class SettingsRepository extends CachedKeyValueRepository<SettingsKey, AppConfig> {
@@ -29,6 +30,9 @@ class SettingsRepository extends CachedKeyValueRepository<SettingsKey, AppConfig
     }
     return _instance!;
   }
+
+  /// Drops the instance without touching its data, so another account's settings can be loaded
+  static void release() => _instance = null;
 
   @visibleForTesting
   static Future<void> reset() async {
@@ -71,6 +75,11 @@ class SettingsRepository extends CachedKeyValueRepository<SettingsKey, AppConfig
 
   Future<void> write<T, U extends T>(SettingsKey<T> key, U value) async {
     if (value == snapshot.read(key)) {
+      return;
+    }
+
+    // Every upload path checks this setting, so refusing it here covers all of them
+    if (key == SettingsKey.backupEnabled && value == true && !AccountRegistry.isBackupActive) {
       return;
     }
 

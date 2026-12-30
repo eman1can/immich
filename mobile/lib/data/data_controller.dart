@@ -20,10 +20,16 @@ class DataController {
   /// Initalize the base data system. Sets up primary/logging DBs and the settings store
   ///
   /// `disableStoreWatching` prevents continually updating the setting store's cache on change
-  static Future<(DataController, bool)> init({required ApiClient apiClient, bool disableStoreWatching = false}) async {
+  ///
+  /// [databaseName] selects the account, as each one has its own primary DB
+  static Future<(DataController, bool)> init({
+    required ApiClient apiClient,
+    required String databaseName,
+    bool disableStoreWatching = false,
+  }) async {
     await configureSqliteCache();
 
-    final (db, updatePool) = await openSqliteConnectionWithUpdatePool(name: 'immich');
+    final (db, updatePool) = await openSqliteConnectionWithUpdatePool(name: databaseName);
     final drift = Drift.sqlite(db, updatePool);
 
     final (logDb, wasRecreated) = await _openLoggerDatabase();

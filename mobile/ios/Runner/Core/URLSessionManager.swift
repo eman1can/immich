@@ -4,7 +4,26 @@ import native_video_player
 let CLIENT_CERT_LABEL = "app.alextran.immich.client_identity"
 let HEADERS_KEY = "immich.request_headers"
 let SERVER_URLS_KEY = "immich.server_urls"
-let APP_GROUP = Bundle.main.object(forInfoDictionaryKey: "AppGroupId") as! String
+let APP_GROUP = resolveAppGroup()
+
+/// Sideloading tools append the team ID to the app group while signing, without updating Info.plist.
+/// The embedded provisioning profile lists the group that the app is actually entitled to.
+private func resolveAppGroup() -> String {
+  let declared = Bundle.main.object(forInfoDictionaryKey: "AppGroupId") as! String
+  guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+        let data = try? Data(contentsOf: url),
+        let start = data.range(of: Data("<?xml".utf8)),
+        let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex),
+        let plist = try? PropertyListSerialization.propertyList(
+          from: data.subdata(in: start.lowerBound..<end.upperBound), format: nil) as? [String: Any],
+        let entitlements = plist["Entitlements"] as? [String: Any],
+        let groups = entitlements["com.apple.security.application-groups"] as? [String]
+  else { return declared }
+
+  if groups.contains(declared) { return declared }
+  return groups.filter { $0.hasPrefix(declared + ".") }.min { $0.count < $1.count } ?? declared
+}
+
 let COOKIE_EXPIRY_DAYS: TimeInterval = 400
 
 enum AuthCookie: CaseIterable {
@@ -86,6 +105,16 @@ class URLSessionManager: NSObject {
     serverUrls = urls
     UserDefaults.group.set(urls, forKey: SERVER_URLS_KEY)
     cookieQueue.sync { syncAuthCookies() }
+  }
+
+  /// Sets the auth cookies on every server at once. The cookie sync must not run in between, as it could copy the
+  /// previous account's cookies from a server that has not been updated yet.
+  static func setAuthCookies(_ cookies: [HTTPCookie]) {
+    cookieQueue.sync {
+      isSyncing = true
+      defer { isSyncing = false }
+      cookies.forEach(cookieStorage.setCookie)
+    }
   }
 
   static func clearCookies() {
