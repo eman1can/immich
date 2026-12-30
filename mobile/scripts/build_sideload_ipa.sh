@@ -21,10 +21,10 @@ defaults write com.apple.dt.Xcode IDESkipMacroFingerprintValidation -bool YES
 flutter build ios --release --no-codesign
 
 out="$PWD/build/sideload"
-app="$out/Payload/Runner.app"
+app="$out/Payload/Immich.app"
 rm -rf "$out"
 mkdir -p "$out/Payload"
-cp -R build/ios/iphoneos/Runner.app "$app"
+cp -R build/ios/iphoneos/Immich.app "$app"
 
 # Each extension takes up one of the 10 App IDs that a free Apple ID can register
 rm -rf "$app/PlugIns"

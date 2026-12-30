@@ -33,7 +33,7 @@ case "${1:-}" in
     cert="$(cd "$(dirname "${2:?Path to the .cer file from Apple is missing}")" && pwd)/$(basename "$2")"
     cd "$dir"
     umask 077
-    openssl x509 -inform DER -in "$cert" -out distribution.pem
+    openssl x509 -inform DER -out distribution.pem < "$cert"
 
     if [ "$(openssl x509 -in distribution.pem -noout -pubkey)" != "$(openssl pkey -in distribution.key -pubout)" ]; then
       echo "This certificate was not made from the request in $dir" >&2
