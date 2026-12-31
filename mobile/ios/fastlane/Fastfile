@@ -44,6 +44,8 @@ platform :ios do
   # Helper method to assemble xcargs with optional CUSTOM_GROUP_ID override
   def build_xcargs(group_id: nil)
     args = "-skipMacroValidation CODE_SIGN_IDENTITY='#{CODE_SIGN_IDENTITY}' CODE_SIGN_STYLE=Manual"
+    # Swift packages do not inherit the team from the Runner project
+    args += " DEVELOPMENT_TEAM='#{ENV["FASTLANE_TEAM_ID"]}'" if ENV["FASTLANE_TEAM_ID"]
     args += " CUSTOM_GROUP_ID='#{group_id}'" if group_id
     args
   end
